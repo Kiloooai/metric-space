@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Metric Space - Real-time Dashboard</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            color: #e8e8e8;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .dashboard {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 40px;
+            padding: 20px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            backdrop-filter: blur(10px);
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            background: linear-gradient(90deg, #00d4ff, #7c4dff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .subtitle {
+            color: #a0a0a0;
+            font-size: 1.1rem;
+        }
+
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 24px;
+            margin-bottom: 40px;
+        }
+
+        .metric-card {
+            background: rgba(255, 255, 255, 0.08);
+            border-radius: 16px;
+            padding: 24px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .metric-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+        }
+
+        .metric-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+
+        .metric-title {
+            font-size: 0.9rem;
+            color: #a0a0a0;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .metric-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+        }
+
+        .metric-icon.blue { background: rgba(0, 212, 255, 0.2); }
+        .metric-icon.purple { background: rgba(124, 77, 255, 0.2); }
+        .metric-icon.green { background: rgba(76, 175, 80, 0.2); }
+        .metric-icon.orange { background: rgba(255, 152, 0, 0.2); }
+
+        .metric-value {
+            font-size: 2.8rem;
+            font-weight: 700;
+            margin-bottom: 8px;
+        }
+
+        .metric-change {
+            font-size: 0.9rem;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .metric-change.positive { color: #4caf50; }
+        .metric-change.negative { color: #f44336; }
+
+        .chart-container {
+            background: rgba(255, 255, 255, 0.08);
+            border-radius: 16px;
+            padding: 24px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            margin-bottom: 24px;
+        }
+
+        .chart-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .chart-title {
+            font-size: 1.3rem;
+            font-weight: 600;
+        }
+
+        .time-filter {
+            display: flex;
+            gap: 8px;
+        }
+
+        .filter-btn {
+            padding: 8px 16px;
+            border-radius: 8px;
+            border: none;
+            background: rgba(255, 255, 255, 0.1);
+            color: #a0a0a0;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 0.85rem;
+        }
+
+        .filter-btn.active {
+            background: linear-gradient(90deg, #00d4ff, #7c4dff);
+            color: white;
+        }
+
+        .filter-btn:hover:not(.active) {
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+        }
+
+        canvas {
+            width: 100% !important;
+            height: 300px !important;
+        }
+
+        .live-indicator {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.85rem;
+            color: #4caf50;
+            margin-left: 12px;
+        }
+
+        .live-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #4caf50;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.4; }
+        }
+
+        footer {
+            text-align: center;
+            padding: 20px;
+            color: #666;
+            font-size: 0.9rem;
+        }
+
+        @media (max-width: 768px) {
+            h1 { font-size: 1.8rem; }
+            .metric-value { font-size: 2.2rem; }
+            .metrics-grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <div class="dashboard">
+        <header>
+            <h1>Metric Space</h1>
+            <p class="subtitle">Real-time system performance dashboard</p>
+        </header>
+
+        <div class="metrics-grid">
+            <div class="metric-card">
+                <div class="metric-header">
+                    <span class="metric-title">CPU Usage</span>
+                    <div class="metric-icon blue">⚡</div>
+                </div>
+                <div class="metric-value" id="cpu-value">45%</div>
+                <div class="metric-change positive">
+                    <span>↑ 5% from last hour</span>
+                </div>
+            </div>
+
+            <div class="metric-card">
+                <div class="metric-header">
+                    <span class="metric-title">Memory</span>
+                    <div class="metric-icon purple">💾</div>
+                </div>
+                <div class="metric-value" id="memory-value">8.2 GB</div>
+                <div class="metric-change positive">
+                    <span>↑ 1.2 GB from yesterday</span>
+                </div>
+            </div>
+
+            <div class="metric-card">
+                <div class="metric-header">
+                    <span class="metric-title">Network</span>
+                    <div class="metric-icon green">🌐</div>
+                </div>
+                <div class="metric-value" id="network-value">2.4 Gbps</div>
+                <div class="metric-change negative">
+                    <span>↓ 0.8 Gbps from peak</span>
+                </div>
+            </div>
+
+            <div class="metric-card">
+                <div class="metric-header">
+                    <span class="metric-title">Disk I/O</span>
+                    <div class="metric-icon orange">💿</div>
+                </div>
+                <div class="metric-value" id="disk-value">125 MB/s</div>
+                <div class="metric-change positive">
+                    <span>↑ 23 MB/s from avg</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="chart-container">
+            <div class="chart-header">
+                <h2 class="chart-title">CPU History (Last 24h)
+                    <span class="live-indicator">
+                        <span class="live-dot"></span> Live
+                    </span>
+                </h2>
+                <div class="time-filter">
+                    <button class="filter-btn active">24H</button>
+                    <button class="filter-btn">7D</button>
+                    <button class="filter-btn">30D</button>
+                </div>
+            </div>
+            <canvas id="cpuChart"></canvas>
+        </div>
+
+        <div class="chart-container">
+            <div class="chart-header">
+                <h2 class="chart-title">Memory Usage (Last 24h)</h2>
+                <div class="time-filter">
+                    <button class="filter-btn active">24H</button>
+                    <button class="filter-btn">7D</button>
+                    <button class="filter-btn">30D</button>
+                </div>
+            </div>
+            <canvas id="memoryChart"></canvas>
+        </div>
+
+        <div class="chart-container">
+            <div class="chart-header">
+                <h2 class="chart-title">Network Throughput (Last 24h)</h2>
+                <div class="time-filter">
+                    <button class="filter-btn active">24H</button>
+                    <button class="filter-btn">7D</button>
+                    <button class="filter-btn">30D</button>
+                </div>
+            </div>
+            <canvas id="networkChart"></canvas>
+        </div>
+
+        <footer>
+            <p>Metric Space Dashboard — Updates every 5 seconds</p>
+        </footer>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        // Generate realistic time-series data
+        function generateDataPoints(hours, minVal, maxVal, volatility) {
+            const points = hours * 12; // 5-min intervals
+            const data = [];
+            let current = (minVal + maxVal) / 2;
+            
+            for (let i = 0; i < points; i++) {
+                const change = (Math.random() - 0.5) * volatility;
+                current = Math.max(minVal, Math.min(maxVal, current + change));
+                data.push(current);
+            }
+            return data;
+        }
+
+        function generateLabels(hours) {
+            const labels = [];
+            const now = new Date();
+            for (let i = hours * 12 - 1; i >= 0; i--) {
+                const t = new Date(now - i * 5 * 60 * 1000);
+                labels.push(t.getHours() + ':' + String(t.getMinutes()).padStart(2, '0'));
+            }
+            return labels;
+        }
+
+        // Common chart options
+        const chartOptions = {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { display: false }
+            },
+            scales: {
+                x: {
+                    grid: { color: 'rgba(255, 255, 255, 0.05)' },
+                    ticks: { color: '#a0a0a0', maxTicksLimit: 12 }
+                },
+                y: {
+                    grid: { color: 'rgba(255, 255, 255, 0.05)' },
+                    ticks: { color: '#a0a0a0' }
+                }
+            }
+        };
+
+        // CPU Chart
+        const cpuCtx = document.getElementById('cpuChart').getContext('2d');
+        const cpuChart = new Chart(cpuCtx, {
+            type: 'line',
+            data: {
+                labels: generateLabels(24),
+                datasets: [{
+                    data: generateDataPoints(24, 20, 85, 8),
+                    borderColor: '#00d4ff',
+                    backgroundColor: 'rgba(0, 212, 255, 0.1)',
+                    fill: true,
+                    tension: 0.4,
+                    pointRadius: 0,
+                    pointHoverRadius: 4
+                }]
+            },
+            options: chartOptions
+        });
+
+        // Memory Chart
+        const memCtx = document.getElementById('memoryChart').getContext('2d');
+        const memoryChart = new Chart(memCtx, {
+            type: 'line',
+            data: {
+                labels: generateLabels(24),
+                datasets: [{
+                    data: generateDataPoints(24, 4, 14, 1.5),
+                    borderColor: '#7c4dff',
+                    backgroundColor: 'rgba(124, 77, 255, 0.1)',
+                    fill: true,
+                    tension: 0.4,
+                    pointRadius: 0,
+                    pointHoverRadius: 4
+                }]
+            },
+            options: chartOptions
+        });
+
+        // Network Chart
+        const netCtx = document.getElementById('networkChart').getContext('2d');
+        const networkChart = new Chart(netCtx, {
+            type: 'line',
+            data: {
+                labels: generateLabels(24),
+                datasets: [{
+                    data: generateDataPoints(24, 0.5, 5, 0.8),
+                    borderColor: '#4caf50',
+                    backgroundColor: 'rgba(76, 175, 80, 0.1)',
+                    fill: true,
+                    tension: 0.4,
+                    pointRadius: 0,
+                    pointHoverRadius: 4
+                }]
+            },
+            options: chartOptions
+        });
+
+        // Simulate live updates
+        function updateMetrics() {
+            const cpuVal = Math.floor(Math.random() * 60) + 30;
+            const memVal = (Math.random() * 6 + 5).toFixed(1);
+            const netVal = (Math.random() * 3 + 1).toFixed(1);
+            const diskVal = Math.floor(Math.random() * 200) + 50;
+
+            document.getElementById('cpu-value').textContent = cpuVal + '%';
+            document.getElementById('memory-value').textContent = memVal + ' GB';
+            document.getElementById('network-value').textContent = netVal + ' Gbps';
+            document.getElementById('disk-value').textContent = diskVal + ' MB/s';
+        }
+
+        setInterval(updateMetrics, 5000);
+
+        // Filter button interactions
+        document.querySelectorAll('.filter-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                const parent = this.parentElement;
+                parent.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+                this.classList.add('active');
+            });
+        });
+    </script>
+</body>
+</html>
